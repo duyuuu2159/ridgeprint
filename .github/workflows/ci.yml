@@ -1,0 +1,30 @@
+name: Verify source and installed wheel
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Source tests
+        run: python -m unittest discover -s tests -v
+        env:
+          PYTHONPATH: src
+      - name: Build a wheel
+        run: python -m pip wheel --no-deps --wheel-dir dist .
+      - name: Install wheel only
+        run: python -m pip install --no-index --find-links dist ridgeprint
+      - name: Installed tests
+        run: python -m unittest discover -s tests -v
+      - name: Smoke test the console entry point
+        run: ridgeprint examples/glasswind.gpx --trim 120 -o poster.svg --json stats.json
