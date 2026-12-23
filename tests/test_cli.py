@@ -36,6 +36,50 @@ class CliTests(TestCase):
             self.assertEqual(rv.stdout, b"")
         return rv.stdout
 
+    def test_default_chinese_poster_and_explicit_english(self):
+        zh = self.cli(self.source, "-o", "-")
+        en = self.cli(self.source, "-o", "-", "--language", "en")
+        self.assertIn("山野足迹", ET.fromstring(zh).find("{*}title").text)
+        self.assertIn("总里程", zh.decode())
+        self.assertIn("Open Trail", en.decode())
+        self.assertIn("553 POINTS", en.decode())
+
+    def test_trimmed_summary_uses_stderr_and_never_changes_json(self):
+        for language, unit, expected in (("zh", "metric", "总里程 22.61 km"),
+                                         ("en", "imperial", "Distance: 14.05 mi")):
+            result = subprocess.run(
+                [sys.executable, "-m", "ridgeprint", str(self.source), "--trim", "175",
+                 "--summary", "--units", unit, "--language", language],
+                capture_output=True, timeout=40,
+            )
+            self.assertEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, self.cli(self.source, "--trim", 175))
+            self.assertIn(expected, result.stderr.decode())
+            self.assertNotIn(self.source.name, result.stderr.decode())
+
+    def test_summary_does_not_invent_zero_elevation(self):
+        data = b'<gpx><rte><rtept lat="10" lon="0"/><rtept lat="10" lon="1"/></rte></gpx>'
+        proc = subprocess.run([sys.executable, "-m", "ridgeprint", "-", "--summary"],
+                              input=data, capture_output=True, timeout=40)
+        self.assertEqual(proc.returncode, 0)
+        self.assertIsNone(json.loads(proc.stdout)["ascent_m"])
+        self.assertIn("累计爬升 —", proc.stderr.decode())
+        self.assertIn("无海拔记录", proc.stderr.decode())
+
+    def test_diagnostics_name_bad_point_or_missing_option(self):
+        for data, flags, expected in (
+                (b'<gpx><rte><rtept lat="bad" lon="1"/></rte></gpx>', [], "第 1 个轨迹点"),
+                (b"<gpx><trk>", [], "第 1 行附近"),
+                (b"", ["--spacing", "5"], "请同时指定 -o")):
+            result = subprocess.run(
+                [sys.executable, "-m", "ridgeprint", "-", "--summary", *flags],
+                input=data, capture_output=True, timeout=40,
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(result.stdout, b"")
+            self.assertIn(expected, result.stderr.decode())
+            self.assertNotIn("总里程 ", result.stderr.decode())
+
     def test_version(self):
         self.assertEqual(self.cli("--version").decode().strip(), "ridgeprint " + __version__)
 
@@ -55,7 +99,7 @@ class CliTests(TestCase):
         self.assertAlmostEqual(stats["distance_m"], 22614.033, delta=.002)
         doc = ET.parse(self.svg)
         self.assertEqual(doc.find("{*}title").text, "River + Ridge")
-        self.assertIn(f'{stats["points"]:,} POINTS', "".join(doc.getroot().itertext()))
+        self.assertIn(f'{stats["points"]:,} 轨迹点', "".join(doc.getroot().itertext()))
         self.assertNotIn("source file", self.svg.read_text(encoding="utf-8"))
 
     def test_svg_stdout_and_no_elevations(self):

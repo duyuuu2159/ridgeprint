@@ -116,3 +116,21 @@ class GeometryTests(TestCase):
         for segments in ((), ((),)):
             with self.assertRaises(ValueError):
                 Track(segments)
+
+    def test_public_model_rejects_boolean_and_non_numeric_coordinates(self):
+        for point in ((True, 0), (0, False), ("1", 0), (0, "2"), (0, 0, True), (0, 0, "3")):
+            with self.subTest(point=point), self.assertRaises(ValueError):
+                Point(*point)
+
+    def test_track_freezes_nested_segments_and_rejects_non_points(self):
+        first, second = Point(1, 2), Point(3, 4)
+        source = [[first, second]]
+        route = Track(source)
+        source[0].append(Point(5, 6))
+        source.append([Point(7, 8)])
+        self.assertEqual(route.segments, ((first, second),))
+        with self.assertRaises(AttributeError):
+            route.segments[0].append(Point(9, 10))
+        for bad in (None, (("not a point",),), ((1,),)):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                Track(bad)

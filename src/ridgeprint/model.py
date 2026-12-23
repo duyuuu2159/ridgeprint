@@ -17,9 +17,15 @@ class Point:
     ele: float | None = None
 
     def __post_init__(self) -> None:
-        if not -90 <= self.lat <= 90 or not -180 <= self.lon <= 180:
+        if (isinstance(self.lat, bool) or not isinstance(self.lat, (int, float))
+                or isinstance(self.lon, bool) or not isinstance(self.lon, (int, float))
+                or not isfinite(self.lat) or not isfinite(self.lon)
+                or not -90 <= self.lat <= 90 or not -180 <= self.lon <= 180):
             raise ValueError("latitude or longitude outside valid range")
-        if self.ele is not None and (not isfinite(self.ele) or abs(self.ele) > 100_000):
+        if self.ele is not None and (
+            isinstance(self.ele, bool) or not isinstance(self.ele, (int, float))
+            or not isfinite(self.ele) or abs(self.ele) > 100_000
+        ):
             raise ValueError("invalid elevation (expected metres)")
 
 
@@ -31,12 +37,19 @@ class Track:
     segments: tuple[Segment, ...]
 
     def __post_init__(self) -> None:
-        if not self.segments or not all(self.segments):
+        try:
+            segments = tuple(tuple(segment) for segment in self.segments)
+        except TypeError:
+            raise ValueError("expected non-empty GPX track segments or routes") from None
+        if not segments or not all(segments):
             raise ValueError("expected non-empty GPX track segments or routes")
-        if len(self.segments) > MAX_SEGMENTS:
+        if any(not isinstance(point, Point) for segment in segments for point in segment):
+            raise ValueError("expected Point objects in every segment")
+        if len(segments) > MAX_SEGMENTS:
             raise ValueError(f"more than {MAX_SEGMENTS:,} segments")
-        if sum(map(len, self.segments)) > MAX_POINTS:
+        if sum(map(len, segments)) > MAX_POINTS:
             raise ValueError(f"more than {MAX_POINTS:,} points")
+        object.__setattr__(self, "segments", segments)
 
 
 @dataclass(frozen=True, slots=True)

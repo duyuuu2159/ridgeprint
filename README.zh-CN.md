@@ -16,7 +16,7 @@ RidgePrint 把徒步或骑行 GPX 变成一个自包含矢量海报，包含：
 - 识别轨段间断、跨 ±180° 经线、缺失高程、重采样以及首尾隐私裁剪；
 - 完全离线、确定性输出，不需要地图瓦片、下载图片、字体文件或第三方运行时依赖。
 
-类似等高线的线条只是轨迹的视觉回声。海报明确标注 **NOT TERRAIN**，不把它当作地形图。
+类似等高线的线条只是轨迹的视觉回声。海报明确标注 **非地形等高线**，不把它当作地形图。
 
 ## 快速开始
 
@@ -24,7 +24,7 @@ RidgePrint 把徒步或骑行 GPX 变成一个自包含矢量海报，包含：
 
 ```powershell
 python -m pip install dist/ridgeprint-0.1.0-py3-none-any.whl
-ridgeprint examples/glasswind.gpx --language zh --title "风穿琉璃岭" --trim 300 --spacing 25 -o glasswind.svg --json glasswind.json
+ridgeprint examples/glasswind.gpx --summary --title "风穿琉璃岭" --trim 300 --spacing 25 -o glasswind.svg --json glasswind.json
 ```
 
 在浏览器或矢量编辑器中打开 `glasswind.svg`。默认是自包含的 A4 SVG。
@@ -37,7 +37,8 @@ ridgeprint TRACK.gpx [选项]
 --title TITLE                 1–64 个可打印字符
 --theme pine|tide|ink
 --paper A4|A3
---language en|zh               海报文字语言；JSON 键恒为英文
+--language en|zh               海报和终端提示默认中文；JSON 键恒为英文
+--summary                     成功后把路线摘要写到标准错误
 --units metric|imperial
 --trim METRES                 沿整段行程首尾各裁剪距离
 --spacing METRES              只对地图按距离重采样；需要 --output
@@ -45,6 +46,12 @@ ridgeprint TRACK.gpx [选项]
 ```
 
 不指定 `-o` 或 `--json` 时，指标 JSON 写到标准输出。输入和输出必须是不同文件；已有文件须显式使用 `--force`。输出先写入临时文件，再原子发布。
+
+## 先核对，再分享
+
+先运行 `ridgeprint examples/glasswind.gpx --summary`。终端会显示 553 个轨迹点、总里程 22.96 km、累计爬升 972.2 m。再试 `ridgeprint examples/glasswind.gpx --trim 175 --summary`：首尾各裁 175 米，里程约为 22.61 km。这里的点数来自裁剪后的轨迹，不是 `--spacing` 重采样后的图形。
+
+摘要写到**标准错误**，不会混入标准输出的 JSON 或 SVG。`--units imperial` 只改变摘要和海报单位，JSON 仍用米。没有可计算的爬升时，摘要显示“—”，JSON 保留 `null`。输入来源和经纬度不写入摘要。要恢复英文海报和提示，加 `--language en`；Python 库的默认值不变。
 
 ## Python 库
 
@@ -61,7 +68,7 @@ svg = render_svg(private, title="North Loop", theme="tide", spacing_m=12)
 
 ## GPX 处理规则
 
-支持 GPX 1.0/1.1 的 `trk/trkseg/trkpt` 与 `rte/rtept)，支持命名空间。采用流式 XML 读取，输入限制 128 MiB、点数限制 500,000，忽略航点和元数据并拒绝 DTD。轨段间断会保留为独立 SVG 路径，不会被错误算作距离。无效坐标、损坏 XML 和重复高程会报错。
+支持 GPX 1.0/1.1 的 `trk/trkseg/trkpt` 与 `rte/rtept`，支持命名空间。采用流式 XML 读取，输入限制 128 MiB、点数限制 500,000，忽略航点和元数据并拒绝 DTD。轨段间断会保留为独立 SVG 路径，不会被错误算作距离。无效坐标、损坏 XML 和重复高程会报错。
 
 缺失高程会保持未知。距离仍会计算；当没有任何相邻点同时拥有高程时，爬升和下降为 null。高程覆盖率表示两端都有高程的行程距离占比。
 

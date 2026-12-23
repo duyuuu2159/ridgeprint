@@ -24,7 +24,7 @@ Requires Python 3.10 or newer. From a checkout run `python -m pip install .` or 
 
 ```powershell
 python -m pip install dist/ridgeprint-0.1.0-py3-none-any.whl
-ridgeprint examples/glasswind.gpx --title "Glasswind Pass" -o glasswind.svg --json glasswind.json
+ridgeprint examples/glasswind.gpx --language en --title "Glasswind Pass" -o glasswind.svg --json glasswind.json
 ```
 
 Open `glasswind.svg` in a browser or vector editor. It is a standalone SVG in millimetres with an A4 view.
@@ -45,6 +45,11 @@ ridgeprint TRACK.gpx [options]
 ```
 
 Without `-o` or `--json`, RidgePrint writes metric JSON to stdout. Input and output paths must be distinct. Existing files are protected unless `--force` is supplied, and outputs are staged then atomically published.
+
+The CLI defaults to Chinese labels and diagnostics. Pass `--language en` for English.
+Add `--summary` for a post-trim distance, point count, ascent and elevation coverage
+on stderr. It never changes stdout, the metric JSON schema or the Python API.
+Missing elevation is shown as unknown, not zero.
 
 ## Library
 
